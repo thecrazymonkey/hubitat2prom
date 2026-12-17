@@ -8,16 +8,21 @@ from flask import render_template, Flask, make_response, Response
 
 app = Flask(__name__)
 
-# Numeric values for thermostatOperatingState. Dashboards and alerts depend on
-# these, so add new states at the end rather than renumbering.
-THERMOSTAT_STATES = {
-    "idle": 0,
-    "heating": 1,
-    "cooling": 2,
-    "fan only": 3,
-    "pending heat": 4,
-    "pending cool": 5,
-    "vent economizer": 6,
+# Numeric values for text attributes. Dashboards and alerts depend on these, so
+# add new states at the end rather than renumbering.
+STATE_VALUES = {
+    "thermostatOperatingState": {
+        "idle": 0,
+        "heating": 1,
+        "cooling": 2,
+        "fan only": 3,
+        "pending heat": 4,
+        "pending cool": 5,
+        "vent economizer": 6,
+    },
+    "contact": {"closed": 0, "open": 1},
+    "motion": {"inactive": 0, "active": 1},
+    "acceleration": {"inactive": 0, "active": 1},
 }
 
 # Load the configuration values from environment variables - HE_URI and HE_TOKEN
@@ -80,8 +85,8 @@ def metrics():
                                 value  = 1
                             elif value == "off":
                                 value = 0
-                        if attrib == "thermostatOperatingState":
-                            value = THERMOSTAT_STATES.get(value, value)
+                        if attrib in STATE_VALUES:
+                            value = STATE_VALUES[attrib].get(value, value)
                         if attrib == "water":
                             if value == "dry":
                                 value = 1
