@@ -4,7 +4,7 @@ name: Next Version
 on:
   pull_request:
     branches:
-      - main
+      - master
 
 jobs:
   build:
@@ -13,7 +13,7 @@ jobs:
       - name: Tag
         uses: K-Phoen/semver-release-action@master
         with:
-          release_branch: github.head_ref
+          release_branch: master
           release_strategy: none
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
