@@ -8,6 +8,18 @@ from flask import render_template, Flask, make_response, Response
 
 app = Flask(__name__)
 
+# Numeric values for thermostatOperatingState. Dashboards and alerts depend on
+# these, so add new states at the end rather than renumbering.
+THERMOSTAT_STATES = {
+    "idle": 0,
+    "heating": 1,
+    "cooling": 2,
+    "fan only": 3,
+    "pending heat": 4,
+    "pending cool": 5,
+    "vent economizer": 6,
+}
+
 # Load the configuration values from environment variables - HE_URI and HE_TOKEN
 # are mandatory, however a default collection of metrics is provided if the
 # HE_METRICS env is missing.
@@ -68,16 +80,20 @@ def metrics():
                                 value  = 1
                             elif value == "off":
                                 value = 0
-                        if attrib == "thermostat" or attrib == "thermostatOperatingState":
-                            if value  == "idle":
-                               value = 0
-                            else:
-                               value  = 1
+                        if attrib == "thermostatOperatingState":
+                            value = THERMOSTAT_STATES.get(value, value)
                         if attrib == "water":
                             if value == "dry":
                                 value = 1
                             else:
                                 value = 0
+                        # A single non-numeric value makes Prometheus reject the whole scrape
+                        try:
+                            value = float(value)
+                        except (TypeError, ValueError):
+                            app.logger.warning("Skipping non-numeric value %r for %s on %s",
+                                               value, attrib, device['label'])
+                            continue
                         # Sanitize to allow Prometheus Ingestion
                         device_name = sanitize(device['name'])
                         device_label = sanitize(device['label'])
