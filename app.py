@@ -46,7 +46,7 @@ def info():
         },
         "config": {
             "HE_URI": base_uri,
-            "HE_TOKEN": access_token,
+            "HE_TOKEN": "REDACTED",
             "HE_METRICS": collected_metrics
         }
     }
