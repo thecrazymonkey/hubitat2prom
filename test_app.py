@@ -47,6 +47,13 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(scrape(switch="on", power="off", temperature=70),
                          {"switch": 1, "power": 0, "temperature": 70})
 
+    def test_info_does_not_expose_token(self):
+        with mock.patch.object(app, "access_token", "secret-token"), \
+                mock.patch.object(app, "get_devices", return_value=mock.Mock(status_code=200)):
+            response = app.app.test_client().get("/info")
+        self.assertNotIn("secret-token", response.text)
+        self.assertEqual(response.json["status"], {"CONNECTION": "ONLINE", "CODE": 200})
+
 
 if __name__ == "__main__":
     unittest.main()
