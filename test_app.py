@@ -4,7 +4,7 @@ from unittest import mock
 
 os.environ["HE_URI"] = "http://hubitat.test/devices"
 os.environ["HE_TOKEN"] = "test"
-os.environ["HE_METRICS"] = "thermostatOperatingState,temperature,power,switch"
+os.environ["HE_METRICS"] = "thermostatOperatingState,temperature,power,switch,contact,motion,acceleration"
 
 import app
 
@@ -46,6 +46,15 @@ class MetricsTest(unittest.TestCase):
     def test_existing_conversions(self):
         self.assertEqual(scrape(switch="on", power="off", temperature=70),
                          {"switch": 1, "power": 0, "temperature": 70})
+
+    def test_sensor_states(self):
+        for attribute, off, on in (("contact", "closed", "open"),
+                                   ("motion", "inactive", "active"),
+                                   ("acceleration", "inactive", "active")):
+            with self.subTest(attribute=attribute):
+                self.assertEqual(scrape(**{attribute: off}), {attribute: 0})
+                self.assertEqual(scrape(**{attribute: on}), {attribute: 1})
+                self.assertEqual(scrape(**{attribute: "unknown"}), {})
 
     def test_info_does_not_expose_token(self):
         with mock.patch.object(app, "access_token", "secret-token"), \

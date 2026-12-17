@@ -126,6 +126,17 @@ The default collections are:
   - temperature
 ```
 
+Prometheus only accepts numbers, so these text attributes are converted when you
+add them to `HE_METRICS`:
+
+| Attribute | Values |
+|---|---|
+| `contact` | closed = 0, open = 1 |
+| `motion`, `acceleration` | inactive = 0, active = 1 |
+| `thermostatOperatingState` | idle = 0, heating = 1, cooling = 2, fan only = 3, pending heat = 4, pending cool = 5, vent economizer = 6 |
+
+Any other value that is not a number is skipped and logged as a warning.
+
 # Grafana
 
 There's a sample dashboard in the [grafana/](grafana) directory that you can [import into Grafana](https://grafana.com/docs/grafana/latest/dashboards/export-import/#importing-a-dashboard) to give you an idea of what is possible!
