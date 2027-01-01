@@ -2,6 +2,8 @@ import os
 import unittest
 from unittest import mock
 
+import requests
+
 os.environ["HE_URI"] = "http://hubitat.test/devices"
 os.environ["HE_TOKEN"] = "test"
 os.environ["HE_METRICS"] = "thermostatOperatingState,temperature,power,switch,contact,motion,acceleration"
@@ -62,6 +64,44 @@ class MetricsTest(unittest.TestCase):
             response = app.app.test_client().get("/info")
         self.assertNotIn("secret-token", response.text)
         self.assertEqual(response.json["status"], {"CONNECTION": "ONLINE", "CODE": 200})
+
+    def test_healthz_returns_ok_without_calling_hubitat(self):
+        with mock.patch.object(app, "get_devices") as mock_get_devices, \
+                mock.patch.object(app, "get_all_devices") as mock_get_all_devices:
+            response = app.app.test_client().get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, {"status": "ok"})
+        mock_get_devices.assert_not_called()
+        mock_get_all_devices.assert_not_called()
+
+    def test_requests_pass_timeout(self):
+        with mock.patch.object(app.requests, "get") as mock_get:
+            app.get_devices()
+            app.get_all_devices()
+        self.assertEqual(mock_get.call_count, 2)
+        for call in mock_get.call_args_list:
+            self.assertEqual(call.kwargs.get("timeout"), app.request_timeout)
+
+    def test_info_handles_request_exception_without_leaking_token(self):
+        err = requests.Timeout("https://hubitat.test?access_token=secret-token")
+        with mock.patch.object(app, "access_token", "secret-token"), \
+                mock.patch.object(app, "get_devices", side_effect=err), \
+                self.assertLogs(app.app.logger, "WARNING") as logs:
+            response = app.app.test_client().get("/info")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json["status"], {"CONNECTION": "OFFLINE", "CODE": None})
+        self.assertNotIn("secret-token", response.text)
+        self.assertFalse(any("secret-token" in msg for msg in logs.output))
+
+    def test_metrics_handles_request_exception_without_leaking_token(self):
+        err = requests.Timeout("https://hubitat.test?access_token=secret-token")
+        with mock.patch.object(app, "access_token", "secret-token"), \
+                mock.patch.object(app, "get_all_devices", side_effect=err), \
+                self.assertLogs(app.app.logger, "WARNING") as logs:
+            response = app.app.test_client().get("/metrics")
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("secret-token", response.text)
+        self.assertFalse(any("secret-token" in msg for msg in logs.output))
 
 
 if __name__ == "__main__":
