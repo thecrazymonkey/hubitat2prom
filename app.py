@@ -32,22 +32,38 @@ try:
     base_uri = os.environ["HE_URI"]
     access_token = os.environ["HE_TOKEN"]
     collected_metrics = os.getenv("HE_METRICS", "battery,humidity,illuminance,level,switch,temperature,power,energy").split(",")
+    request_timeout = float(os.getenv("HE_TIMEOUT", "10"))
 except KeyError as e:
     print(f"Could not read the environment variable - {e}")
 
 def get_devices():
-    return requests.get(f"{base_uri}?access_token={access_token}")
+    return requests.get(f"{base_uri}?access_token={access_token}", timeout=request_timeout)
 
 def get_all_devices():
-    return requests.get(f"{base_uri}/all?access_token={access_token}")
+    return requests.get(f"{base_uri}/all?access_token={access_token}", timeout=request_timeout)
+
+@app.route("/healthz")
+def healthz():
+    return app.response_class(
+        response=json.dumps({"status": "ok"}),
+        status=200,
+        mimetype='application/json'
+    )
 
 @app.route("/info")
 def info():
-    result = get_devices()
+    try:
+        result = get_devices()
+        status_code = result.status_code
+        http_status = 200
+    except requests.RequestException as e:
+        app.logger.warning("Hubitat /info request failed: %s", type(e).__name__)
+        status_code = None
+        http_status = 503
     res = {
         "status": {
-            "CONNECTION": "ONLINE" if result.status_code == 200 else "OFFLINE",
-            "CODE": result.status_code
+            "CONNECTION": "ONLINE" if status_code == 200 else "OFFLINE",
+            "CODE": status_code
         },
         "config": {
             "HE_URI": base_uri,
@@ -57,14 +73,18 @@ def info():
     }
     response = app.response_class(
         response=json.dumps(res),
-        status=200,
+        status=http_status,
         mimetype='application/json'
     )
     return response
 
 @app.route("/metrics")
 def metrics():
-    devices = get_all_devices()
+    try:
+        devices = get_all_devices()
+    except requests.RequestException as e:
+        app.logger.warning("Hubitat /metrics request failed: %s", type(e).__name__)
+        return Response("Hubitat request failed\n", status=502, mimetype="text/plain")
     if devices.status_code == 200:
         device_attributes = []
         for device in devices.json():
